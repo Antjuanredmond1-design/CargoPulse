@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CargoPulse Dashboard</title>
+<script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+<script src="https://maps.googleapis.com/maps/api/js?key=YOUR_GOOGLE_MAPS_API_KEY"></script>
+<style>
+  #map { height: 90vh; width: 100%; }
+  .marker-label { font-weight: bold; color: white; }
+  .status-ring { border-radius: 50%; border: 3px solid; width: 30px; height: 30px; }
+  .red { border-color: red; }
+  .yellow { border-color: yellow; }
+  .green { border-color: green; }
+  .purple { border-color: purple; }
+  .payment-icon { background: rgba(0,128,0,0.7); color: white; padding: 2px 5px; border-radius: 3px; font-size: 12px; font-weight: bold; }
+  .info-window { font-size: 14px; }
+  button { margin-top: 5px; padding: 5px 10px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h2>CargoPulse Live Map</h2>
+<div id="map"></div>
+
+<script>
+let map;
+let markers = {};
+let lanePayments = [];
+const socket = io();
+
+// Initialize Google Map
+function initMap() {
+    map = new google.maps.Map(document.getElementById('map'), {
+        center: { lat: 39.8283, lng: -98.5795 }, // Center of US
+        zoom: 4
+    });
+    loadData();
+}
+
+// Load carriers, brokers, and lane payments
+function loadData() {
+    fetch('/api/status').then(r=>r.json()).then(data=>{
+        displayCarriers(data.carriers);
+        displayBrokers(data.brokers);
+    });
+    fetch('/api/lane_payments').then(r=>r.json()).then(data=>{
+        lanePayments = data;
+        displayLanePayments();
+    });
+    fetch('/api/loads').then(r=>r.json()).then(loads=>{
+        displayLoads(loads);
+    });
+}
+
+// Display carrier markers
+function displayCarriers(carriers){
+    carriers.forEach(carrier=>{
+        const colorClass = getCarrierStatusClass(carrier.status);
+        const marker = new google.maps.Marker({
+            position: { lat: carrier.lat, lng: carrier.lng },
+            map: map,
+            label: carrier.name[0].toUpperCase(),
+            icon: { url: getMarkerIcon(colorClass), scaledSize: new google.maps.Size(30,30) }
+        });
+        marker.addListener('click', ()=>openCarrierWindow(carrier));
+        markers[`carrier_${carrier.id}`] = marker;
+    });
+}
+
+// Display broker markers
+function displayBrokers(brokers){
+    brokers.forEach(broker=>{
+        const marker = new google.maps.Marker({
+            position: { lat: broker.lat, lng: broker.lng },
+            map: map,
+            label: broker.name[0].toUpperCase(),
+            icon: { url: getMarkerIcon('blue'), scaledSize: new google.maps.Size(30,30) }
+        });
+        marker.addListener('click', ()=>openBrokerWindow(broker));
+        markers[`broker_${broker.id}`] = marker;
+    });
+}
+
+// Helper: Marker color based on status
+function getCarrierStatusClass(status){
+    switch(status){
+        case "not_available": return 'red';
+        case "partial_load": return 'yellow';
+        case "ready": return 'green';
+        case "resting": return 'purple';
+        default: return 'gray';
+    }
+}
+
+// Dummy marker icon generator
+function getMarkerIcon(colorClass){
+    const colorMap = { red:"http://maps.google.com/mapfiles/ms/icons/red-dot.png",
+                       yellow:"http://maps.google.com/mapfiles/ms/icons/yellow-dot.png",
+                       green:"http://maps.google.com/mapfiles/ms/icons/green-dot.png",
+                       purple:"http://maps.google.com/mapfiles/ms/icons/purple-dot.png",
+                       blue:"http://maps.google.com/mapfiles/ms/icons/blue-dot.png",
+                       gray:"http://maps.google.com/mapfiles/ms/icons/ltblue-dot.png"};
+    return colorMap[colorClass] || colorMap.gray;
+}
+
+// Display lane payments as floating markers
+function displayLanePayments(){
+    lanePayments.forEach(lane=>{
+        const marker = new google.maps.Marker({
+            position: { lat: lane.lat, lng: lane.lng },
+            map: map,
+            label: { text: lane.rate_range, color:"white", fontWeight:"bold", fontSize:"12px" },
+            icon: { url:"", scaledSize: new google.maps.Size(40,20) }
+        });
+    });
+}
+
+// Display load info
+function displayLoads(loads){
+    loads.forEach(load=>{
+        const marker = new google.maps.Marker({
+            position: { lat: load.lat||39.8283, lng: load.lng||-98.5795 },
+            map: map,
+            label: { text: `Load ${load.id}`, color:"white", fontSize:"12px" }
+        });
+        marker.addListener('click', ()=>openLoadWindow(load));
+    });
+}
+
+// Info windows
+function openCarrierWindow(carrier){
+    const content = `<div class="info-window">
+        <strong>${carrier.name}</strong><br>
+        DOT: ${carrier.dot}<br>
+        MC: ${carrier.mc}<br>
+        <button onclick="assignLoad(${carrier.id})">Assign Load</button>
+    </div>`;
+    new google.maps.InfoWindow({ content }).open(map, markers[`carrier_${carrier.id}`]);
+}
+
+function openBrokerWindow(broker){
+    const content = `<div class="info-window">
+        <strong>${broker.name}</strong><br>
+        MC: ${broker.mc}<br>
+        <button onclick="viewBrokerLoads(${broker.id})">View Loads</button>
+    </div>`;
+    new google.maps.InfoWindow({ content }).open(map, markers[`broker_${broker.id}`]);
+}
+
+function openLoadWindow(load){
+    const content = `<div class="info-window">
+        <strong>Load ${load.id}</strong><br>
+        ${load.origin} → ${load.destination}<br>
+        Rate: $${load.rate}<br>
+        <button onclick="confirmDelivery(${load.id}, ${load.assigned_carrier_id||0})">Confirm Delivery</button>
+    </div>`;
+    new google.maps.InfoWindow({ content }).open(map, markers[`load_${load.id}`]);
+}
+
+// API calls
+function assignLoad(carrierId){
+    fetch(`/api/assign/1/${carrierId}`)  // example: assigning load 1
+    .then(r=>r.json())
+    .then(resp=>{
+        if(resp.success){
+            alert("Load assigned to carrier!");
+            loadData();
+        }
+    });
+}
+
+function confirmDelivery(loadId, carrierId){
+    fetch(`/api/confirm_delivery/${loadId}/${carrierId}`)
+    .then(r=>r.json())
+    .then(resp=>{
+        if(resp.success){
+            alert("Delivery confirmed! Documents archived.");
+            loadData();
+        }
+    });
+}
+
+// Socket.IO real-time updates
+socket.on('update_data', ()=>loadData());
+socket.on('delivery_complete', data=>{
+    alert(`Delivery completed for load ${data.load_id}!`);
+    loadData();
+});
+
+window.onload = initMap;
+</script>
+</body>
+</html>

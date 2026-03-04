@@ -1,0 +1,8 @@
+flask
+flask-socketio
+eventlet
+requests
+flask-sqlalchemy
+flask-login
+flask-bcrypt
+psycopg2-binary

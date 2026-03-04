@@ -1,0 +1,72 @@
+# -----------------------
+# Virtual environments
+# -----------------------
+venv/
+.venv/
+
+# -----------------------
+# Python compiled files
+# -----------------------
+__pycache__/
+*.py[cod]
+*$py.class
+
+# -----------------------
+# VS Code settings
+# -----------------------
+.vscode/
+
+# -----------------------
+# macOS system files
+# -----------------------
+.DS_Store
+
+# -----------------------
+# Logs
+# -----------------------
+*.log
+*.out
+*.err
+
+# -----------------------
+# Environment variables
+# -----------------------
+.env
+.env.local
+.env.*.local
+
+# -----------------------
+# Database files (if using SQLite for dev/testing)
+# -----------------------
+*.db
+*.sqlite3
+db.sqlite3
+
+# -----------------------
+# Coverage / Test output
+# -----------------------
+.coverage
+htmlcov/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+
+# -----------------------
+# Backup files / temp
+# -----------------------
+*.bak
+*.tmp
+*.swp
+*.swo
+*~
+
+# -----------------------
+# CargoPulse-specific folders to ignore (optional)
+# -----------------------
+# Generated documents
+data/docs/
+# Temporary batch files
+batch_test_cargopulse.pyc
+# Local test outputs
+test_output/

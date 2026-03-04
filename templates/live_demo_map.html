@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CargoPulse Live Map</title>
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <h1>CargoPulse Live Map</h1>
+    <div id="map">
+        <!-- Placeholder map -->
+        {% for carrier in carriers %}
+            <p>Carrier {{ carrier.name }}: {{ carrier.status }} at {{ carrier.lat }}, {{ carrier.lng }}</p>
+        {% endfor %}
+        {% for broker in brokers %}
+            <p>Broker {{ broker.name }}: {{ broker.status }} at {{ broker.lat }}, {{ broker.lng }}</p>
+        {% endfor %}
+    </div>
+</body>
+</html>
